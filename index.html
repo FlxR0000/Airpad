@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121212">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="referrer" content="no-referrer">
+<title>AirPad</title>
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<style>
+@font-face{font-family:Tajawal;src:url(Tajawal-Bold.ttf);font-weight:700}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{background:#121212}
+body{color:#eee;font:700 15px Tajawal,system-ui,sans-serif;max-width:480px;margin:0 auto;padding-top:env(safe-area-inset-top);user-select:none;-webkit-user-select:none}
+button,input{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer}
+header{padding:20px 24px 0;font-size:25px}
+.tabs{display:flex;align-items:center;gap:6px;padding:18px 14px 14px}
+nav{display:flex;gap:6px;flex:1;overflow-x:auto}
+nav button{padding:8px 10px 14px;color:#8a8a8a;white-space:nowrap;position:relative}
+nav .on{color:#eee}
+nav .on:after{content:"";position:absolute;bottom:0;left:10px;right:10px;height:2px;background:#eee}
+#add{font-size:28px;padding:0 12px 6px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:11px;padding:0 22px 18px}
+.tile{aspect-ratio:175/115;min-width:0;background:#1e1e1e;border:1px solid #2c2c2c;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:6px;overflow:hidden;transition:transform .1s}
+.tile:active{transform:scale(.95)}
+.tile.off{background:#4a1d1d}
+.tile svg{width:44px;height:44px;fill:#eee}
+.tile img{max-width:48px;max-height:48px}
+.tile span{font-size:15px;max-width:100%;overflow-wrap:anywhere}
+section{border-top:10px solid #2a2a2a;border-radius:0;padding:16px 30px 30px}
+section h2{font-size:22px;margin-bottom:6px}
+#empty{color:#8a8a8a;margin-top:12px}
+.row{display:flex;gap:24px;align-items:center;height:80px}
+.row img{width:50px;height:50px;border-radius:12px}
+input[type=range]{flex:1;min-width:0;appearance:none;-webkit-appearance:none;height:8px;border-radius:4px;background:linear-gradient(to right,#eee var(--v),#3a3a3a var(--v))}
+input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;background:#fff}
+#status{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#2a2a2a;border-radius:99px;padding:8px 18px;white-space:nowrap}
+#status:empty{display:none}
+.modal{display:none;position:fixed;inset:0;background:#000c;align-items:center;justify-content:center;padding:20px}
+.modal.open{display:flex}
+.box{background:#1e1e1e;border:1px solid #2c2c2c;border-radius:16px;padding:18px;width:100%;text-align:center}
+.box input{width:100%;background:#121212;border:1px solid #3a3a3a;border-radius:10px;padding:12px;margin:12px 0;user-select:text;-webkit-user-select:text}
+.box button{padding:10px 24px;border-radius:10px}.go{background:#eee;color:#121212}
+</style>
+<header id="link">AirPad</header>
+<div class="tabs"><nav></nav><button id="add">+</button></div>
+<main></main>
+<section><h2>Mixer</h2><div id="mix"></div><p id="empty">No apps playing sound</p></section>
+<p id="status"></p>
+<div class="modal" id="setup"><form class="box">
+  <p>Scan the QR code from AirPad with your camera, or paste the link</p>
+  <input type="url" placeholder="https://....trycloudflare.com/.../" required>
+  <button class="go">Connect</button><button type="button" class="close">Cancel</button>
+</form></div>
+<script>
+const $=q=>document.querySelector(q);
+const ICONS={
+ play:'<path d="M13 9L33 21 13 33Z" stroke="#eee" stroke-width="8" stroke-linejoin="round"/>',
+ mic:'<rect x="14" y="2" width="14" height="25" rx="7"/><path d="M8 22a13 12 0 0 0 26 0" fill="none" stroke="#eee" stroke-width="3"/><rect x="19" y="33" width="4" height="8" rx="1"/>',
+ chart:'<rect x="5" y="22" width="8" height="17" rx="3"/><rect x="17" y="6" width="8" height="33" rx="3"/><rect x="29" y="15" width="8" height="24" rx="3"/>',
+ speaker:'<path d="M6 16h7L23 7v28L13 26H6Z" stroke="#eee" stroke-width="4" stroke-linejoin="round"/><path d="M29 13a11 11 0 0 1 0 16" fill="none" stroke="#eee" stroke-width="3"/>',
+ folder:'<rect x="4" y="8" width="16" height="10" rx="3"/><rect x="4" y="13" width="34" height="23" rx="4"/>',
+ trash:'<rect x="7" y="8" width="28" height="5" rx="2"/><rect x="16" y="3" width="10" height="6" rx="2"/><rect x="10" y="16" width="22" height="23" rx="4"/>'};
+const read=()=>{try{return localStorage.getItem('airpad')}catch(e){return null}};
+const valid=u=>/^https:\/\/[-a-z0-9]+\.trycloudflare\.com\/[-\w]{30,}\/$/.test(u);
+let base='',cur=0,busy=false,sig='';
+let timer;
+const say=x=>{$('#status').textContent=x;clearTimeout(timer);timer=setTimeout(()=>$('#status').textContent='',2500)};
+const el=(tag,parent,text,cls)=>{const e=document.createElement(tag);e.textContent=text||'';if(cls)e.className=cls;parent.append(e);return e};
+const paint=r=>r.style.setProperty('--v',r.value+'%');
+
+const setup=on=>$('#setup').classList.toggle('open',on);
+function connect(url){
+  url=url.trim().replace(/\/?$/,'/');
+  if(!valid(url))return false;
+  base=url;try{localStorage.setItem('airpad',url)}catch(e){}
+  setup(false);say('Connecting...');load();return true;
+}
+function fromHash(){
+  const h=location.hash.slice(1);
+  if(!h)return false;
+  history.replaceState(null,'',location.pathname);
+  return connect(h);
+}
+
+function draw(d){
+  $('nav').replaceChildren();$('main').replaceChildren();
+  if(cur>=d.pages.length)cur=0;
+  d.pages.forEach((p,i)=>{const b=el('button',$('nav'),p.name,i==cur?'on':'');b.onclick=()=>{cur=i;draw(d)}});
+  d.pages[cur].tiles.forEach((t,i)=>{
+    const b=el('button',$('main'),'','tile'+(t.mic&&d.muted?' off':''));
+    if(t.image)el('img',b).src=t.image;
+    else if(ICONS[t.icon])b.insertAdjacentHTML('beforeend','<svg viewBox="0 0 42 42">'+ICONS[t.icon]+'</svg>');
+    el('span',b,t.title);
+    const page=cur;
+    b.onclick=()=>{
+      if(t.ask&&!confirm('Run this on your PC?'))return;
+      navigator.vibrate&&navigator.vibrate(20);
+      if(t.mixer)$('section').scrollIntoView({behavior:'smooth'});
+      post('run?page='+page+'&tile='+i).then(()=>setTimeout(load,600));
+    };
+  });
+  $('#empty').hidden=d.mixer.length>0;
+  if(busy)return;
+  const names=d.mixer.map(m=>m.name).join('|');
+  if(sig!==names){
+    sig=names;$('#mix').replaceChildren();
+    d.mixer.forEach(m=>{
+      const row=el('div',$('#mix'),'','row'),img=el('img',row),r=el('input',row);
+      img.src=m.icon;img.alt=m.name;r.type='range';
+      r.oninput=()=>{busy=true;paint(r)};
+      r.onchange=()=>post('volume?name='+encodeURIComponent(m.name)+'&value='+r.value).finally(()=>busy=false);
+    });
+  }
+  $('#mix').querySelectorAll('input').forEach((r,i)=>{r.value=d.mixer[i].value;paint(r)});
+}
+async function post(path){
+  try{const r=await fetch(base+path,{method:'POST'});say(r.ok?'Done ✓':'Failed')}
+  catch(e){say('No connection')}
+}
+async function load(){
+  if(!base||document.hidden)return;
+  try{
+    const r=await fetch(base+'data');if(!r.ok)throw 0;
+    draw(await r.json());
+  }catch(e){say('PC offline, scan the QR again')}
+}
+$('#link').onclick=()=>setup(true);
+$('.close').onclick=()=>setup(false);
+$('#add').onclick=()=>{
+  if(!base)return setup(true);
+  const n=(prompt('Page name')||'').trim().slice(0,20);
+  if(n)post('page?name='+encodeURIComponent(n)).then(()=>setTimeout(load,600));
+};
+$('form').onsubmit=e=>{
+  e.preventDefault();
+  const v=$('form input').value.trim();
+  if(!connect(v.includes('#')?v.split('#')[1]:v))say('Invalid link');
+};
+addEventListener('hashchange',fromHash);
+if(!fromHash()&&!connect(read()||''))setup(true);
+setInterval(()=>{if(!busy)load()},4000);
+</script>
+</html>
