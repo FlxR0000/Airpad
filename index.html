@@ -69,7 +69,7 @@ const ICONS={
 const read=()=>{try{return localStorage.getItem('airpad')}catch(e){return null}};
 const valid=u=>/^https:\/\/[-a-z0-9]+\.trycloudflare\.com\/[-\w]{30,}\/$/.test(u);
 // same address as HUB in AirPad.pyw
-const HUB='';
+const HUB='https://ntfy.sh';
 const fixed=u=>/^[0-9a-f]{32}\.[-\w]{30,}$/.test(u);
 let device='',token='';
 let base='',cur=0,busy=false,sig='';
@@ -90,12 +90,16 @@ function denied(status){
   return true;
 }
 const setup=on=>$('#setup').classList.toggle('open',on);
+let asked=0;
 async function resolve(){
+  if(Date.now()-asked<10000)return;  // the hub limits how often we may ask
+  asked=Date.now();
   try{
-    const r=await fetch(HUB.replace(/\/$/,'')+'/'+device,{cache:'no-store'});
+    const r=await fetch(HUB+'/airpad-'+device+'/json?poll=1&since=12h',{cache:'no-store'});
     if(!r.ok)return;
-    const url=(await r.text()).trim()+'/'+token+'/';
-    if(valid(url))base=url;
+    const found=(await r.text()).split('\n').filter(Boolean).map(line=>JSON.parse(line))
+      .filter(m=>m.event==='message'&&/^https:\/\/[-a-z0-9]+\.trycloudflare\.com$/.test(m.message));
+    if(found.length){const url=found[found.length-1].message+'/'+token+'/';if(valid(url))base=url}
   }catch(e){}
 }
 function connect(url){
@@ -149,11 +153,19 @@ function draw(d){
     d.mixer.forEach(m=>{
       const row=el('div',$('#mix'),'','row'),img=el('img',row),r=el('input',row);
       img.src=m.icon;img.alt=m.name;r.type='range';
-      r.oninput=()=>{busy=true;paint(r)};
-      r.onchange=()=>post('volume?name='+encodeURIComponent(m.name)+'&value='+r.value).finally(()=>busy=false);
+      r.oninput=r.onchange=()=>{paint(r);slide(m.name,r.value)};
     });
   }
   $('#mix').querySelectorAll('input').forEach((r,i)=>{r.value=d.mixer[i].value;paint(r)});
+}
+let sending=false,queued=null;
+// send while dragging: one request at a time, always ending with the latest value
+async function slide(name,value){
+  busy=true;queued=[name,value];
+  if(sending)return;
+  sending=true;
+  try{while(queued){const [n,v]=queued;queued=null;await post('volume?name='+encodeURIComponent(n)+'&value='+v)}}
+  finally{sending=false;busy=false}
 }
 async function post(path){
   try{const r=await fetch(auth(base+path),{method:'POST'});if(!denied(r.status))say(r.ok?'Done ✓':'Failed')}
