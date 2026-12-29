@@ -49,8 +49,13 @@ input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;borde
 <p id="status"></p>
 <div class="modal" id="setup"><form class="box">
   <p>Scan the QR code from AirPad with your camera, or paste the link</p>
-  <input type="url" placeholder="https://....trycloudflare.com/.../" required>
+  <input type="text" placeholder="https://....trycloudflare.com/.../" required>
   <button class="go">Connect</button><button type="button" class="close">Cancel</button>
+</form></div>
+<div class="modal" id="lock"><form class="box" id="pwform">
+  <p>Enter the password shown on your PC</p>
+  <input id="pw" type="text" inputmode="numeric" maxlength="6" autocomplete="off" required>
+  <button class="go">Unlock</button>
 </form></div>
 <script>
 const $=q=>document.querySelector(q);
@@ -63,23 +68,54 @@ const ICONS={
  trash:'<rect x="7" y="8" width="28" height="5" rx="2"/><rect x="16" y="3" width="10" height="6" rx="2"/><rect x="10" y="16" width="22" height="23" rx="4"/>'};
 const read=()=>{try{return localStorage.getItem('airpad')}catch(e){return null}};
 const valid=u=>/^https:\/\/[-a-z0-9]+\.trycloudflare\.com\/[-\w]{30,}\/$/.test(u);
+// same address as HUB in AirPad.pyw
+const HUB='';
+const fixed=u=>/^[0-9a-f]{32}\.[-\w]{30,}$/.test(u);
+let device='',token='';
 let base='',cur=0,busy=false,sig='';
 let timer;
 const say=x=>{$('#status').textContent=x;clearTimeout(timer);timer=setTimeout(()=>$('#status').textContent='',2500)};
 const el=(tag,parent,text,cls)=>{const e=document.createElement(tag);e.textContent=text||'';if(cls)e.className=cls;parent.append(e);return e};
 const paint=r=>r.style.setProperty('--v',r.value+'%');
 
+let pw='';try{pw=localStorage.getItem('airpad_pw')||''}catch(e){}
+const auth=u=>u+(u.includes('?')?'&':'?')+'p='+encodeURIComponent(pw);
+const lock=on=>$('#lock').classList.toggle('open',on);
+const locked=()=>$('#lock').classList.contains('open');
+function denied(status){
+  if(status===401){pw='';lock(true)}
+  else if(status===429)say('Too many tries, wait 5 minutes');
+  else if(status===404)say('Old code, scan the new QR');
+  else return false;
+  return true;
+}
 const setup=on=>$('#setup').classList.toggle('open',on);
+async function resolve(){
+  try{
+    const r=await fetch(HUB.replace(/\/$/,'')+'/'+device,{cache:'no-store'});
+    if(!r.ok)return;
+    const url=(await r.text()).trim()+'/'+token+'/';
+    if(valid(url))base=url;
+  }catch(e){}
+}
 function connect(url){
-  url=url.trim().replace(/\/?$/,'/');
+  url=url.trim();
+  if(HUB&&fixed(url.replace(/\/$/,''))){
+    url=url.replace(/\/$/,'');
+    [device,token]=url.split('.');base='';
+    try{localStorage.setItem('airpad',url)}catch(e){}
+    setup(false);say('Connecting...');load();return true;
+  }
+  url=url.replace(/\/?$/,'/');
   if(!valid(url))return false;
-  base=url;try{localStorage.setItem('airpad',url)}catch(e){}
+  device='';base=url;try{localStorage.setItem('airpad',url)}catch(e){}
   setup(false);say('Connecting...');load();return true;
 }
 function fromHash(){
   const h=location.hash.slice(1);
   if(!h)return false;
-  history.replaceState(null,'',location.pathname);
+  // keep a fixed code in the address so "Add to Home Screen" saves it
+  if(!(HUB&&fixed(h)))history.replaceState(null,'',location.pathname);
   return connect(h);
 }
 
@@ -91,6 +127,11 @@ function draw(d){
     const b=el('button',$('main'),'','tile'+(t.mic&&d.muted?' off':''));
     if(t.image)el('img',b).src=t.image;
     else if(ICONS[t.icon])b.insertAdjacentHTML('beforeend','<svg viewBox="0 0 42 42">'+ICONS[t.icon]+'</svg>');
+    if(/^#[0-9a-f]{6}$/i.test(t.color)&&t.color.toLowerCase()!=='#a5b4fc'){
+      b.style.border='2px solid '+t.color;
+      const svg=b.querySelector('svg');
+      if(svg){svg.style.fill=t.color;svg.querySelectorAll('[stroke]').forEach(p=>p.setAttribute('stroke',t.color))}
+    }
     el('span',b,t.title);
     const page=cur;
     b.onclick=()=>{
@@ -115,16 +156,25 @@ function draw(d){
   $('#mix').querySelectorAll('input').forEach((r,i)=>{r.value=d.mixer[i].value;paint(r)});
 }
 async function post(path){
-  try{const r=await fetch(base+path,{method:'POST'});say(r.ok?'Done ✓':'Failed')}
+  try{const r=await fetch(auth(base+path),{method:'POST'});if(!denied(r.status))say(r.ok?'Done ✓':'Failed')}
   catch(e){say('No connection')}
 }
 async function load(){
-  if(!base||document.hidden)return;
+  if((!base&&!device)||document.hidden||locked())return;
   try{
-    const r=await fetch(base+'data');if(!r.ok)throw 0;
+    if(!base){await resolve();if(!base)throw 0}
+    const r=await fetch(auth(base+'data'));if(denied(r.status))return;if(!r.ok)throw 0;
     draw(await r.json());
-  }catch(e){say('PC offline, scan the QR again')}
+  }catch(e){
+    if(device){base='';say('PC offline, retrying...')}  // the link may have changed: ask the hub again
+    else say('PC offline, scan the QR again')
+  }
 }
+$('#pwform').onsubmit=e=>{
+  e.preventDefault();pw=$('#pw').value.trim();$('#pw').value='';
+  try{localStorage.setItem('airpad_pw',pw)}catch(e){}
+  lock(false);load();
+};
 $('#link').onclick=()=>setup(true);
 $('.close').onclick=()=>setup(false);
 $('#add').onclick=()=>{
@@ -132,9 +182,9 @@ $('#add').onclick=()=>{
   const n=(prompt('Page name')||'').trim().slice(0,20);
   if(n)post('page?name='+encodeURIComponent(n)).then(()=>setTimeout(load,600));
 };
-$('form').onsubmit=e=>{
+$('#setup form').onsubmit=e=>{
   e.preventDefault();
-  const v=$('form input').value.trim();
+  const v=$('#setup input').value.trim();
   if(!connect(v.includes('#')?v.split('#')[1]:v))say('Invalid link');
 };
 addEventListener('hashchange',fromHash);
