@@ -67,30 +67,11 @@ const ICONS={
  folder:'<rect x="4" y="8" width="16" height="10" rx="3"/><rect x="4" y="13" width="34" height="23" rx="4"/>',
  trash:'<rect x="7" y="8" width="28" height="5" rx="2"/><rect x="16" y="3" width="10" height="6" rx="2"/><rect x="10" y="16" width="22" height="23" rx="4"/>'};
 const read=()=>{try{return localStorage.getItem('airpad')}catch(e){return null}};
-// same address as RELAY in AirPad.pyw
-const RELAY='wss://airpad-relay.flxr904.workers.dev';
+// same as RELAY in AirPad.pyw
+const RELAY='airpad-relay.flxr904.workers.dev';
 const fixed=u=>/^[0-9a-f]{32}\.[-\w]{30,}$/.test(u);
-let device='',token='',ws=null,opening=null,seq=0;
-const waiting=new Map();
-function open_(){
-  if(ws&&ws.readyState===1)return Promise.resolve(ws);
-  return opening||(opening=new Promise((ok,fail)=>{
-    const s=new WebSocket(RELAY+'/phone/'+device);
-    const give=setTimeout(()=>s.close(),8000);
-    s.onopen=()=>{clearTimeout(give);ws=s;opening=null;ok(s)};
-    s.onclose=()=>{clearTimeout(give);if(ws===s)ws=null;opening=null;fail()};
-    s.onmessage=e=>{const m=JSON.parse(e.data),done=waiting.get(m.id);if(done){waiting.delete(m.id);done(m)}};
-  }));
-}
-async function api(path,method='GET'){
-  const s=await open_(),id=++seq;
-  return new Promise((ok,fail)=>{
-    waiting.set(id,ok);
-    setTimeout(()=>{if(waiting.delete(id))fail()},8000);
-    s.send(JSON.stringify({id,method,path:token+'/'+auth(path)}));
-  });
-}
-let base='',cur=0,busy=false,sig='';
+let device='',token='';
+let cur=0,busy=false,sig='';
 let timer;
 const say=x=>{$('#status').textContent=x;clearTimeout(timer);timer=setTimeout(()=>$('#status').textContent='',2500)};
 const el=(tag,parent,text,cls)=>{const e=document.createElement(tag);e.textContent=text||'';if(cls)e.className=cls;parent.append(e);return e};
@@ -104,24 +85,60 @@ function denied(status){
   if(status===401){pw='';lock(true)}
   else if(status===429)say('Too many tries, wait 5 minutes');
   else if(status===404)say('Old code, scan the new QR');
+  else if(status===503)say('PC offline. If you made a new code, scan it');
   else return false;
   return true;
 }
 const setup=on=>$('#setup').classList.toggle('open',on);
+// one WebSocket to the relay; each request waits for the reply with its id
+let ws=null,opening=null,seq=0;
+const waiting=new Map();
+function drop(socket){
+  if(socket!==ws)return;
+  ws=opening=null;
+  waiting.forEach(done=>done({status:0}));waiting.clear();
+  try{socket.close()}catch(e){}
+}
+function open(){
+  if(opening)return opening;
+  const socket=ws=new WebSocket('wss://'+RELAY+'/phone/'+device);
+  return opening=new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{drop(socket);reject()},8000);
+    socket.onopen=()=>{clearTimeout(timer);resolve(socket)};
+    socket.onclose=()=>{clearTimeout(timer);drop(socket);reject()};
+    socket.onmessage=e=>{
+      if(socket!==ws)return;
+      const m=JSON.parse(e.data);
+      if(m.id===undefined){  // the relay says the PC left
+        waiting.forEach(done=>done({status:503}));waiting.clear();denied(503);return;
+      }
+      const done=waiting.get(m.id);
+      if(done){waiting.delete(m.id);done(m)}
+    };
+  });
+}
+async function request(method,path){
+  const socket=await open(),id=++seq;
+  const reply=await new Promise(done=>{
+    const timer=setTimeout(()=>{waiting.delete(id);done({status:0})},8000);
+    waiting.set(id,m=>{clearTimeout(timer);done(m)});
+    socket.send(JSON.stringify({id,method,path:auth(token+'/'+path)}));
+  });
+  if(!reply.status){drop(socket);throw 0}
+  return reply;
+}
 function connect(url){
   url=url.trim().replace(/\/$/,'');
   if(!fixed(url))return false;
-  [device,token]=url.split('.');
-  if(ws)ws.close();ws=null;opening=null;
+  if(ws)drop(ws);
+  [device,token]=url.split('.');sig='';
   try{localStorage.setItem('airpad',url)}catch(e){}
   setup(false);say('Connecting...');load();return true;
 }
 function fromHash(){
   const h=location.hash.slice(1);
-  if(!h)return false;
-  // keep a fixed code in the address so "Add to Home Screen" saves it
-  if(!fixed(h))history.replaceState(null,'',location.pathname);
-  return connect(h);
+  // the code stays in the address so "Add to Home Screen" saves it
+  return h?connect(h):false;
 }
 
 function draw(d){
@@ -169,15 +186,18 @@ async function slide(name,value){
   finally{sending=false;busy=false}
 }
 async function post(path){
-  try{const r=await api(path,'POST');if(!denied(r.status))say(r.status===200?'Done ✓':'Failed')}
+  try{const r=await request('POST',path);if(!denied(r.status))say(r.status===200?'Done ✓':'Failed')}
   catch(e){say('No connection')}
 }
+let loading=false;
 async function load(){
-  if(!device||document.hidden||locked())return;
+  if(!device||document.hidden||locked()||loading)return;
+  loading=true;
   try{
-    const r=await api('data');if(denied(r.status))return;if(r.status!==200)throw 0;
-    draw(JSON.parse(r.body));
-  }catch(e){say('PC offline, retrying...')}
+    const r=await request('GET','data');
+    if(!denied(r.status)&&r.status===200)draw(r.body);
+  }catch(e){say('No connection, retrying...')}
+  finally{loading=false}
 }
 $('#pwform').onsubmit=e=>{
   e.preventDefault();pw=$('#pw').value.trim();$('#pw').value='';
