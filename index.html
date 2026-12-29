@@ -67,11 +67,29 @@ const ICONS={
  folder:'<rect x="4" y="8" width="16" height="10" rx="3"/><rect x="4" y="13" width="34" height="23" rx="4"/>',
  trash:'<rect x="7" y="8" width="28" height="5" rx="2"/><rect x="16" y="3" width="10" height="6" rx="2"/><rect x="10" y="16" width="22" height="23" rx="4"/>'};
 const read=()=>{try{return localStorage.getItem('airpad')}catch(e){return null}};
-const valid=u=>/^https:\/\/[-a-z0-9]+\.trycloudflare\.com\/[-\w]{30,}\/$/.test(u);
-// same address as HUB in AirPad.pyw
-const HUB='https://ntfy.sh';
+// same address as RELAY in AirPad.pyw
+const RELAY='wss://airpad-relay.flxr904.workers.dev';
 const fixed=u=>/^[0-9a-f]{32}\.[-\w]{30,}$/.test(u);
-let device='',token='';
+let device='',token='',ws=null,opening=null,seq=0;
+const waiting=new Map();
+function open_(){
+  if(ws&&ws.readyState===1)return Promise.resolve(ws);
+  return opening||(opening=new Promise((ok,fail)=>{
+    const s=new WebSocket(RELAY+'/phone/'+device);
+    const give=setTimeout(()=>s.close(),8000);
+    s.onopen=()=>{clearTimeout(give);ws=s;opening=null;ok(s)};
+    s.onclose=()=>{clearTimeout(give);if(ws===s)ws=null;opening=null;fail()};
+    s.onmessage=e=>{const m=JSON.parse(e.data),done=waiting.get(m.id);if(done){waiting.delete(m.id);done(m)}};
+  }));
+}
+async function api(path,method='GET'){
+  const s=await open_(),id=++seq;
+  return new Promise((ok,fail)=>{
+    waiting.set(id,ok);
+    setTimeout(()=>{if(waiting.delete(id))fail()},8000);
+    s.send(JSON.stringify({id,method,path:token+'/'+auth(path)}));
+  });
+}
 let base='',cur=0,busy=false,sig='';
 let timer;
 const say=x=>{$('#status').textContent=x;clearTimeout(timer);timer=setTimeout(()=>$('#status').textContent='',2500)};
@@ -90,36 +108,19 @@ function denied(status){
   return true;
 }
 const setup=on=>$('#setup').classList.toggle('open',on);
-let asked=0;
-async function resolve(){
-  if(Date.now()-asked<10000)return;  // the hub limits how often we may ask
-  asked=Date.now();
-  try{
-    const r=await fetch(HUB+'/airpad-'+device+'/json?poll=1&since=12h',{cache:'no-store'});
-    if(!r.ok)return;
-    const found=(await r.text()).split('\n').filter(Boolean).map(line=>JSON.parse(line))
-      .filter(m=>m.event==='message'&&/^https:\/\/[-a-z0-9]+\.trycloudflare\.com$/.test(m.message));
-    if(found.length){const url=found[found.length-1].message+'/'+token+'/';if(valid(url))base=url}
-  }catch(e){}
-}
 function connect(url){
-  url=url.trim();
-  if(HUB&&fixed(url.replace(/\/$/,''))){
-    url=url.replace(/\/$/,'');
-    [device,token]=url.split('.');base='';
-    try{localStorage.setItem('airpad',url)}catch(e){}
-    setup(false);say('Connecting...');load();return true;
-  }
-  url=url.replace(/\/?$/,'/');
-  if(!valid(url))return false;
-  device='';base=url;try{localStorage.setItem('airpad',url)}catch(e){}
+  url=url.trim().replace(/\/$/,'');
+  if(!fixed(url))return false;
+  [device,token]=url.split('.');
+  if(ws)ws.close();ws=null;opening=null;
+  try{localStorage.setItem('airpad',url)}catch(e){}
   setup(false);say('Connecting...');load();return true;
 }
 function fromHash(){
   const h=location.hash.slice(1);
   if(!h)return false;
   // keep a fixed code in the address so "Add to Home Screen" saves it
-  if(!(HUB&&fixed(h)))history.replaceState(null,'',location.pathname);
+  if(!fixed(h))history.replaceState(null,'',location.pathname);
   return connect(h);
 }
 
@@ -168,19 +169,15 @@ async function slide(name,value){
   finally{sending=false;busy=false}
 }
 async function post(path){
-  try{const r=await fetch(auth(base+path),{method:'POST'});if(!denied(r.status))say(r.ok?'Done ✓':'Failed')}
+  try{const r=await api(path,'POST');if(!denied(r.status))say(r.status===200?'Done ✓':'Failed')}
   catch(e){say('No connection')}
 }
 async function load(){
-  if((!base&&!device)||document.hidden||locked())return;
+  if(!device||document.hidden||locked())return;
   try{
-    if(!base){await resolve();if(!base)throw 0}
-    const r=await fetch(auth(base+'data'));if(denied(r.status))return;if(!r.ok)throw 0;
-    draw(await r.json());
-  }catch(e){
-    if(device){base='';say('PC offline, retrying...')}  // the link may have changed: ask the hub again
-    else say('PC offline, scan the QR again')
-  }
+    const r=await api('data');if(denied(r.status))return;if(r.status!==200)throw 0;
+    draw(JSON.parse(r.body));
+  }catch(e){say('PC offline, retrying...')}
 }
 $('#pwform').onsubmit=e=>{
   e.preventDefault();pw=$('#pw').value.trim();$('#pw').value='';
@@ -190,7 +187,7 @@ $('#pwform').onsubmit=e=>{
 $('#link').onclick=()=>setup(true);
 $('.close').onclick=()=>setup(false);
 $('#add').onclick=()=>{
-  if(!base)return setup(true);
+  if(!device)return setup(true);
   const n=(prompt('Page name')||'').trim().slice(0,20);
   if(n)post('page?name='+encodeURIComponent(n)).then(()=>setTimeout(load,600));
 };
