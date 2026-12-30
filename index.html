@@ -44,7 +44,7 @@ input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;borde
 .player{grid-column:1/-1;background:#1e1e1e;border:1px solid #2c2c2c;border-radius:10px;padding:12px;min-height:115px}
 .song{display:flex;gap:12px;align-items:center}.song img,.song i{width:64px;height:64px;border-radius:8px;background:#333;flex:none}
 .song div{min-width:0}.song b,.song small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.song small{color:#8a8a8a}
-.keys{display:flex;justify-content:center;gap:28px;margin:8px 0}.keys button{padding:6px 10px}.keys svg{width:28px;height:28px;fill:#eee;display:block}
+.keys{display:flex;justify-content:center;align-items:center;gap:12px;margin:8px 0}.keys button{padding:6px 10px}.keys svg{width:28px;height:28px;fill:#eee;display:block}
 .player input{display:block;width:100%}.player .none{color:#8a8a8a;text-align:center;padding-top:34px}
 </style>
 <header id="link">AirPad</header>
@@ -160,8 +160,9 @@ function player(box,now){
   if(now.art)el('img',song).src=now.art;else el('i',song);
   const names=el('div',song);el('b',names,now.title);el('small',names,now.artist);
   const keys=el('div',box,'','keys');
-  [['prev','prev'],['toggle',now.playing?'pause':'play'],['next','next']].forEach(([action,icon])=>{
-    const b=el('button',keys);b.insertAdjacentHTML('beforeend','<svg viewBox="0 0 24 24"><path d="'+KEY[icon]+'"/></svg>');
+  [['prev','prev'],['back','-5'],['toggle',now.playing?'pause':'play'],['forward','+5'],['next','next']].forEach(([action,icon])=>{
+    const b=el('button',keys,KEY[icon]?'':icon);
+    if(KEY[icon])b.insertAdjacentHTML('beforeend','<svg viewBox="0 0 24 24"><path d="'+KEY[icon]+'"/></svg>');
     b.onclick=()=>media(action);
   });
   const r=el('input',box);r.type='range';r.max=Math.max(1,Math.round(now.duration));r.value=Math.round(now.position);
