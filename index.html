@@ -24,8 +24,8 @@ main{display:grid;grid-template-columns:1fr 1fr;gap:11px;padding:0 22px 18px}
 .tile{aspect-ratio:175/115;min-width:0;background:#1e1e1e;border:1px solid #2c2c2c;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:6px;overflow:hidden;transition:transform .1s}
 .tile:active{transform:scale(.95)}
 .tile.off{background:#4a1d1d}
-.tile svg{width:44px;height:44px;fill:#eee}
-.tile img{max-width:48px;max-height:48px}
+.tile svg{width:60px;height:60px;fill:#eee}
+.tile img{width:64px;height:64px;object-fit:contain}
 .tile span{font-size:15px;max-width:100%;overflow-wrap:anywhere}
 section{border-top:10px solid #2a2a2a;border-radius:0;padding:16px 30px 30px}
 section h2{font-size:22px;margin-bottom:6px}
@@ -34,13 +34,18 @@ section h2{font-size:22px;margin-bottom:6px}
 .row img{width:50px;height:50px;border-radius:12px}
 input[type=range]{flex:1;min-width:0;appearance:none;-webkit-appearance:none;height:8px;border-radius:4px;background:linear-gradient(to right,#eee var(--v),#3a3a3a var(--v))}
 input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;background:#fff}
-#status{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#2a2a2a;border-radius:99px;padding:8px 18px;white-space:nowrap}
+#status{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#2a2a2a;border-radius:18px;padding:8px 18px;width:max-content;max-width:90%;text-align:center;overflow-wrap:anywhere}
 #status:empty{display:none}
 .modal{display:none;position:fixed;inset:0;background:#000c;align-items:center;justify-content:center;padding:20px}
 .modal.open{display:flex}
 .box{background:#1e1e1e;border:1px solid #2c2c2c;border-radius:16px;padding:18px;width:100%;text-align:center}
 .box input{width:100%;background:#121212;border:1px solid #3a3a3a;border-radius:10px;padding:12px;margin:12px 0;user-select:text;-webkit-user-select:text}
 .box button{padding:10px 24px;border-radius:10px}.go{background:#eee;color:#121212}
+.player{grid-column:1/-1;background:#1e1e1e;border:1px solid #2c2c2c;border-radius:10px;padding:12px;min-height:115px}
+.song{display:flex;gap:12px;align-items:center}.song img,.song i{width:64px;height:64px;border-radius:8px;background:#333;flex:none}
+.song div{min-width:0}.song b,.song small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.song small{color:#8a8a8a}
+.keys{display:flex;justify-content:center;gap:28px;margin:8px 0}.keys button{padding:6px 10px}.keys svg{width:28px;height:28px;fill:#eee;display:block}
+.player input{display:block;width:100%}.player .none{color:#8a8a8a;text-align:center;padding-top:34px}
 </style>
 <header id="link">AirPad</header>
 <div class="tabs"><nav></nav><button id="add">+</button></div>
@@ -65,6 +70,11 @@ const ICONS={
  chart:'<rect x="5" y="22" width="8" height="17" rx="3"/><rect x="17" y="6" width="8" height="33" rx="3"/><rect x="29" y="15" width="8" height="24" rx="3"/>',
  speaker:'<path d="M6 16h7L23 7v28L13 26H6Z" stroke="#eee" stroke-width="4" stroke-linejoin="round"/><path d="M29 13a11 11 0 0 1 0 16" fill="none" stroke="#eee" stroke-width="3"/>',
  folder:'<rect x="4" y="8" width="16" height="10" rx="3"/><rect x="4" y="13" width="34" height="23" rx="4"/>',
+ lock:'<path d="M13 21V14a8 8 0 0 1 16 0v7" fill="none" stroke="#eee" stroke-width="4"/><rect x="7" y="19" width="28" height="21" rx="5"/>',
+ sleep:'<path d="M18 4a17 17 0 1 0 20 22A15 15 0 0 1 18 4Z"/>',
+ power:'<path d="M13 10a14 14 0 1 0 16 0" fill="none" stroke="#eee" stroke-width="5" stroke-linecap="round"/><rect x="18" y="2" width="6" height="19" rx="3"/>',
+ restart:'<path d="M35 26a15 15 0 1 1-6-17" fill="none" stroke="#eee" stroke-width="5"/><path d="M25 2l14 9-14 8Z"/>',
+ calc:'<rect x="8" y="2" width="26" height="38" rx="5"/><path d="M12 6h18v7H12zM12 18h4v4h-4zM19 18h4v4h-4zM26 18h4v4h-4zM12 25h4v4h-4zM19 25h4v4h-4zM26 25h4v4h-4zM12 32h4v4h-4zM19 32h4v4h-4zM26 32h4v4h-4z" style="fill:#1e1e1e"/>',
  trash:'<rect x="7" y="8" width="28" height="5" rx="2"/><rect x="16" y="3" width="10" height="6" rx="2"/><rect x="10" y="16" width="22" height="23" rx="4"/>'};
 const read=()=>{try{return localStorage.getItem('airpad')}catch(e){return null}};
 // same as RELAY in AirPad.pyw
@@ -73,7 +83,7 @@ const fixed=u=>/^[0-9a-f]{32}\.[-\w]{30,}$/.test(u);
 let device='',token='';
 let cur=0,busy=false,sig='';
 let timer;
-const say=x=>{$('#status').textContent=x;clearTimeout(timer);timer=setTimeout(()=>$('#status').textContent='',2500)};
+const say=(x,ms=2500)=>{$('#status').textContent=x;clearTimeout(timer);timer=setTimeout(()=>$('#status').textContent='',ms)};
 const el=(tag,parent,text,cls)=>{const e=document.createElement(tag);e.textContent=text||'';if(cls)e.className=cls;parent.append(e);return e};
 const paint=r=>r.style.setProperty('--v',r.value+'%');
 
@@ -141,11 +151,31 @@ function fromHash(){
   return h?connect(h):false;
 }
 
+const KEY={prev:'M5 5h3v14H5zM20 5v14L9 12z',play:'M7 4l13 8-13 8z',pause:'M6 5h4v14H6zM14 5h4v14h-4z',next:'M16 5h3v14h-3zM4 5l11 7-11 7z'};
+let seeking=false;
+const media=(action,value=0)=>post('media?action='+action+'&value='+value).then(()=>setTimeout(load,600));
+function player(box,now){
+  if(!now){el('p',box,'Play something in Spotify','none');return}
+  const song=el('div',box,'','song');
+  if(now.art)el('img',song).src=now.art;else el('i',song);
+  const names=el('div',song);el('b',names,now.title);el('small',names,now.artist);
+  const keys=el('div',box,'','keys');
+  [['prev','prev'],['toggle',now.playing?'pause':'play'],['next','next']].forEach(([action,icon])=>{
+    const b=el('button',keys);b.insertAdjacentHTML('beforeend','<svg viewBox="0 0 24 24"><path d="'+KEY[icon]+'"/></svg>');
+    b.onclick=()=>media(action);
+  });
+  const r=el('input',box);r.type='range';r.max=Math.max(1,Math.round(now.duration));r.value=Math.round(now.position);
+  const fill=()=>r.style.setProperty('--v',(r.value/r.max*100)+'%');fill();
+  r.oninput=()=>{seeking=true;fill()};
+  r.onchange=()=>{seeking=false;media('seek',r.value)};
+}
 function draw(d){
   $('nav').replaceChildren();$('main').replaceChildren();
   if(cur>=d.pages.length)cur=0;
   d.pages.forEach((p,i)=>{const b=el('button',$('nav'),p.name,i==cur?'on':'');b.onclick=()=>{cur=i;draw(d)}});
   d.pages[cur].tiles.forEach((t,i)=>{
+    if(t.target==='@player'){player(el('div',$('main'),'','player'),d.now);return}
+    if(t.target==='@player2'||(!t.target&&!t.title&&!t.image&&!t.icon))return;
     const b=el('button',$('main'),'','tile'+(t.mic&&d.muted?' off':''));
     if(t.image)el('img',b).src=t.image;
     else if(ICONS[t.icon])b.insertAdjacentHTML('beforeend','<svg viewBox="0 0 42 42">'+ICONS[t.icon]+'</svg>');
@@ -186,7 +216,7 @@ async function slide(name,value){
   finally{sending=false;busy=false}
 }
 async function post(path){
-  try{const r=await request('POST',path);if(!denied(r.status))say(r.status===200?'Done ✓':'Failed')}
+  try{const r=await request('POST',path);if(!denied(r.status)){if(r.status===200)say('Done ✓');else say('Failed: '+((r.body&&r.body.error)||r.status),6000)}}
   catch(e){say('No connection')}
 }
 let loading=false;
@@ -195,7 +225,7 @@ async function load(){
   loading=true;
   try{
     const r=await request('GET','data');
-    if(!denied(r.status)&&r.status===200)draw(r.body);
+    if(!denied(r.status)&&r.status===200&&!seeking)draw(r.body);
   }catch(e){say('No connection, retrying...')}
   finally{loading=false}
 }
