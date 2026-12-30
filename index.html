@@ -9,48 +9,70 @@
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 <style>
 @font-face{font-family:Tajawal;src:url(Tajawal-Bold.ttf);font-weight:700}
+:root{--bg:#121214;--card:#1d1d21;--press:#2d2d33;--edge:#2a2a30;--field:#232328;--fg:#eee;--muted:#8d8d94;--r:22px}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html{background:#121212}
-body{color:#eee;font:700 15px Tajawal,system-ui,sans-serif;max-width:480px;margin:0 auto;padding-top:env(safe-area-inset-top);user-select:none;-webkit-user-select:none}
+html{background:var(--bg);color-scheme:dark}
+body{color:var(--fg);font:700 15px Tajawal,system-ui,sans-serif;max-width:480px;margin:0 auto;padding-top:env(safe-area-inset-top);user-select:none;-webkit-user-select:none}
 button,input{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer}
+[hidden]{display:none!important}
 header{padding:20px 24px 0;font-size:25px}
-.tabs{display:flex;align-items:center;gap:6px;padding:18px 14px 14px}
-nav{display:flex;gap:6px;flex:1;overflow-x:auto}
-nav button{padding:8px 10px 14px;color:#8a8a8a;white-space:nowrap;position:relative}
-nav .on{color:#eee}
-nav .on:after{content:"";position:absolute;bottom:0;left:10px;right:10px;height:2px;background:#eee}
-#add{font-size:28px;padding:0 12px 6px}
-main{display:grid;grid-template-columns:1fr 1fr;gap:11px;padding:0 22px 18px}
-.tile{aspect-ratio:175/115;min-width:0;background:#1e1e1e;border:1px solid #2c2c2c;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:6px;overflow:hidden;transition:transform .1s}
-.tile:active{transform:scale(.95)}
+.tabs{display:flex;align-items:center;gap:8px;padding:16px 18px 14px}
+nav{display:flex;gap:6px;flex:1;overflow-x:auto;scrollbar-width:none}
+nav button{padding:8px 16px;border-radius:99px;color:var(--muted);white-space:nowrap;transition:background .2s,color .2s}
+nav .on{color:var(--fg);background:#46464f}
+#add{font-size:24px;flex:none;width:38px;height:38px;border-radius:50%;background:var(--card)}
+.card{background:var(--card);border:1px solid var(--edge);border-radius:var(--r)}
+#pc{margin:0 18px 12px;padding:14px}
+.gauges{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.gauge i{--p:0;--c:#8fd6a8;display:grid;place-items:center;width:62px;height:62px;margin:0 auto 6px;border-radius:50%;background:radial-gradient(closest-side,var(--card) 78%,transparent 80%),conic-gradient(var(--c) calc(var(--p)*1%),#34343b 0);font-style:normal;font-size:15px;direction:ltr}
+.gauge span{color:var(--muted);font-size:12px}
+#hint{color:var(--muted);font-size:12px;text-align:center;margin-top:10px}
+#shoot{display:block;width:100%;margin-top:12px;padding:12px;border-radius:16px;background:var(--field);transition:transform .1s}
+#shoot:active{transform:scale(.97);background:var(--press)}
+#shoot:disabled{opacity:.5}
+main{display:grid;grid-template-columns:1fr 1fr;gap:11px;padding:0 18px 18px}
+.tile{aspect-ratio:175/115;min-width:0;background:var(--card);border:1px solid var(--edge);border-radius:var(--r);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:6px;overflow:hidden;transition:transform .12s,background .12s}
+.tile:active{transform:scale(.95);background:var(--press)}
 .tile.off{background:#4a1d1d}
 .tile svg{width:60px;height:60px;fill:#eee}
-.tile img{width:64px;height:64px;object-fit:contain}
+.tile img{width:64px;height:64px;object-fit:contain;border-radius:14px}
 .tile span{font-size:15px;max-width:100%;overflow-wrap:anywhere}
-section{border-top:10px solid #2a2a2a;border-radius:0;padding:16px 30px 30px}
-section h2{font-size:22px;margin-bottom:6px}
-#empty{color:#8a8a8a;margin-top:12px}
-.row{display:flex;gap:24px;align-items:center;height:80px}
-.row img{width:50px;height:50px;border-radius:12px}
-input[type=range]{flex:1;min-width:0;appearance:none;-webkit-appearance:none;height:8px;border-radius:4px;background:linear-gradient(to right,#eee var(--v),#3a3a3a var(--v))}
-input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;background:#fff}
-#status{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#2a2a2a;border-radius:18px;padding:8px 18px;width:max-content;max-width:90%;text-align:center;overflow-wrap:anywhere}
+section{margin:0 18px 80px;padding:16px 18px}
+section h2{font-size:20px;margin-bottom:4px}
+#empty{color:var(--muted);margin-top:10px}
+.row{display:flex;gap:18px;align-items:center;height:72px}
+.row img{width:46px;height:46px;border-radius:14px}
+input[type=range]{flex:1;min-width:0;appearance:none;-webkit-appearance:none;height:10px;border-radius:99px;background:linear-gradient(to right,#eee var(--v),#3a3a42 var(--v))}
+input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 2px 8px #0008}
+#status{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:3;background:#2d2d33;box-shadow:0 8px 24px #0008;border-radius:99px;padding:9px 20px;width:max-content;max-width:90%;text-align:center;overflow-wrap:anywhere}
 #status:empty{display:none}
-.modal{display:none;position:fixed;inset:0;background:#000c;align-items:center;justify-content:center;padding:20px}
+.modal{display:none;position:fixed;inset:0;z-index:2;background:#000c;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:20px}
 .modal.open{display:flex}
-.box{background:#1e1e1e;border:1px solid #2c2c2c;border-radius:16px;padding:18px;width:100%;text-align:center}
-.box input{width:100%;background:#121212;border:1px solid #3a3a3a;border-radius:10px;padding:12px;margin:12px 0;user-select:text;-webkit-user-select:text}
-.box button{padding:10px 24px;border-radius:10px}.go{background:#eee;color:#121212}
-.player{grid-column:1/-1;background:#1e1e1e;border:1px solid #2c2c2c;border-radius:10px;padding:12px;min-height:115px}
-.song{display:flex;gap:12px;align-items:center}.song img,.song i{width:64px;height:64px;border-radius:8px;background:#333;flex:none}
-.song div{min-width:0}.song b,.song small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.song small{color:#8a8a8a}
-.keys{display:flex;justify-content:center;align-items:center;gap:12px;margin:8px 0}.keys button{padding:6px 10px}.keys svg{width:28px;height:28px;fill:#eee;display:block}
-.player input{display:block;width:100%}.player .none{color:#8a8a8a;text-align:center;padding-top:34px}
+.box{background:var(--card);border:1px solid var(--edge);border-radius:28px;padding:20px;width:100%;max-width:440px;text-align:center}
+.box input{width:100%;background:var(--bg);border:1px solid #3a3a42;border-radius:16px;padding:12px 14px;margin:12px 0;user-select:text;-webkit-user-select:text}
+.box button,.box a{display:inline-block;padding:10px 24px;border-radius:99px;color:inherit;text-decoration:none}.box .go{background:#eee;color:#121214}
+#shot .box{padding:12px}
+#picture{display:block;width:100%;max-height:70vh;object-fit:contain;border-radius:18px;margin-bottom:10px;-webkit-touch-callout:default}
+.player{grid-column:1/-1;background:var(--card);border:1px solid var(--edge);border-radius:var(--r);padding:14px;min-height:115px}
+.song{display:flex;gap:12px;align-items:center}.song img,.song i{object-fit:cover;width:64px;height:64px;border-radius:14px;background:#333;flex:none}
+.song div{min-width:0}.song b,.song small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.song small{color:var(--muted)}
+.keys{display:flex;justify-content:center;align-items:center;gap:12px;margin:8px 0}.keys button{padding:6px 10px;border-radius:14px}.keys button:active{background:var(--press)}.keys svg{width:28px;height:28px;fill:#eee;display:block}
+.player input{display:block;width:100%}.player .none{color:var(--muted);text-align:center;padding-top:34px}
 </style>
 <header id="link">AirPad</header>
 <div class="tabs"><nav></nav><button id="add">+</button></div>
+<div id="pc" class="card" hidden>
+  <div class="gauges">
+    <div class="gauge"><i data-k="cpu"></i><span>CPU</span></div>
+    <div class="gauge"><i data-k="ram"></i><span>RAM</span></div>
+    <div class="gauge"><i data-k="cpu_temp"></i><span>CPU temp</span></div>
+    <div class="gauge"><i data-k="gpu_temp"></i><span>GPU temp</span></div>
+  </div>
+  <p id="hint"></p>
+  <button id="shoot">Screenshot</button>
+</div>
 <main></main>
-<section><h2>Mixer</h2><div id="mix"></div><p id="empty">No apps playing sound</p></section>
+<section class="card"><h2>Mixer</h2><div id="mix"></div><p id="empty">No apps playing sound</p></section>
 <p id="status"></p>
 <div class="modal" id="setup"><form class="box">
   <p>On your PC open AirPad, show the QR code and scan it with your camera</p>
@@ -62,6 +84,11 @@ input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;borde
   <input id="pw" type="text" inputmode="numeric" maxlength="6" autocomplete="off" required>
   <button class="go">Unlock</button>
 </form></div>
+<div class="modal" id="gate"><div class="box"><p id="why"></p></div></div>
+<div class="modal" id="shot"><div class="box">
+  <img id="picture" alt="PC screen">
+  <a id="save" class="go" download="airpad.jpg">Save</a> <button id="hide">Close</button>
+</div></div>
 <script>
 const $=q=>document.querySelector(q);
 const ICONS={
@@ -88,10 +115,30 @@ const el=(tag,parent,text,cls)=>{const e=document.createElement(tag);e.textConte
 const paint=r=>r.style.setProperty('--v',r.value+'%');
 
 let pw='';try{pw=localStorage.getItem('airpad_pw')||''}catch(e){}
-const auth=u=>u+(u.includes('?')?'&':'?')+'p='+encodeURIComponent(pw);
+// this browser's own random id, so the PC can tell phones apart and block one
+let did='';try{did=localStorage.getItem('airpad_id')||''}catch(e){}
+if(!/^[0-9a-f]{32}$/.test(did)){
+  did=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+  try{localStorage.setItem('airpad_id',did)}catch(e){}
+}
+const ua=navigator.userAgent;
+let phone=(/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android':/Windows/.test(ua)?'Windows PC':/Mac/.test(ua)?'Mac':'Phone')
+  +' · '+(/SamsungBrowser/.test(ua)?'Samsung Internet':/Edg/.test(ua)?'Edge':/Firefox|FxiOS/.test(ua)?'Firefox':/Chrome|CriOS/.test(ua)?'Chrome':/Safari/.test(ua)?'Safari':'Browser');
+// Android browsers hide the model in the user agent but tell it when asked
+navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues(['model']).then(v=>{if(v.model)phone=v.model+' · '+phone.split(' · ')[1]}).catch(()=>{});
+const auth=u=>u+(u.includes('?')?'&':'?')+'p='+encodeURIComponent(pw)+'&did='+did+'&dn='+encodeURIComponent(phone);
+function gate(message){
+  $('#gate').classList.toggle('open',!!message);
+  $('#why').textContent=message||'';
+}
 const lock=on=>$('#lock').classList.toggle('open',on);
 const locked=()=>$('#lock').classList.contains('open');
-function denied(status){
+function denied(status,body){
+  if(status===403){
+    gate(body&&body.blocked?'This phone is blocked on the PC':'Waiting for approval on your PC. Code: '+did.slice(0,4).toUpperCase());
+    return true;
+  }
+  gate('');
   if(status===401){pw='';lock(true)}
   else if(status===429)say('Too many tries, wait 5 minutes');
   else if(status===404)say('Old code, scan the new QR');
@@ -127,10 +174,10 @@ function open(){
     };
   });
 }
-async function request(method,path){
+async function request(method,path,wait=8000){
   const socket=await open(),id=++seq;
   const reply=await new Promise(done=>{
-    const timer=setTimeout(()=>{waiting.delete(id);done({status:0})},8000);
+    const timer=setTimeout(()=>{waiting.delete(id);done({status:0})},wait);
     waiting.set(id,m=>{clearTimeout(timer);done(m)});
     socket.send(JSON.stringify({id,method,path:auth(token+'/'+path)}));
   });
@@ -155,7 +202,7 @@ const KEY={prev:'M5 5h3v14H5zM20 5v14L9 12z',play:'M7 4l13 8-13 8z',pause:'M6 5h
 let seeking=false;
 const media=(action,value=0)=>post('media?action='+action+'&value='+value).then(()=>setTimeout(load,600));
 function player(box,now){
-  if(!now){el('p',box,'Play something in Spotify','none');return}
+  if(!now){el('p',box,'Play a song or a video','none');return}
   const song=el('div',box,'','song');
   if(now.art)el('img',song).src=now.art;else el('i',song);
   const names=el('div',song);el('b',names,now.title);el('small',names,now.artist);
@@ -170,7 +217,24 @@ function player(box,now){
   r.oninput=()=>{seeking=true;fill()};
   r.onchange=()=>{seeking=false;media('seek',r.value)};
 }
+// the PC sends nothing in stats until it has a fresh reading
+function computer(stats){
+  $('#pc').hidden=!stats;  // an older AirPad on the PC sends no stats at all
+  if(!stats)return;
+  document.querySelectorAll('.gauge i').forEach(g=>{
+    const k=g.dataset.k,v=stats[k],temp=k.endsWith('temp');
+    g.textContent=v==null?'—':v+(temp?'°':'%');
+    g.style.setProperty('--p',v==null?0:Math.min(100,v));
+    g.style.setProperty('--c',v>=(temp?85:90)?'#f08a8a':v>=(temp?72:70)?'#f0c878':'#8fd6a8');
+  });
+  const notes=[];
+  if(stats.ram_total)notes.push('RAM '+stats.ram_used+' / '+stats.ram_total+' GB');
+  if(stats.gpu!=null)notes.push('GPU '+stats.gpu+'%');
+  if(stats.cpu!=null&&stats.cpu_temp==null)notes.push('CPU temp needs LibreHardwareMonitor on the PC');
+  $('#hint').textContent=notes.join(' · ');
+}
 function draw(d){
+  computer(d.stats);
   $('nav').replaceChildren();$('main').replaceChildren();
   if(cur>=d.pages.length)cur=0;
   d.pages.forEach((p,i)=>{const b=el('button',$('nav'),p.name,i==cur?'on':'');b.onclick=()=>{cur=i;draw(d)}});
@@ -217,7 +281,7 @@ async function slide(name,value){
   finally{sending=false;busy=false}
 }
 async function post(path){
-  try{const r=await request('POST',path);if(!denied(r.status)){if(r.status===200)say('Done ✓');else say('Failed: '+((r.body&&r.body.error)||r.status),6000)}}
+  try{const r=await request('POST',path);if(!denied(r.status,r.body)){if(r.status===200)say('Done ✓');else say('Failed: '+((r.body&&r.body.error)||r.status),6000)}}
   catch(e){say('No connection')}
 }
 let loading=false;
@@ -226,10 +290,23 @@ async function load(){
   loading=true;
   try{
     const r=await request('GET','data');
-    if(!denied(r.status)&&r.status===200&&!seeking)draw(r.body);
+    if(!denied(r.status,r.body)&&r.status===200&&!seeking)draw(r.body);
   }catch(e){say('No connection, retrying...')}
   finally{loading=false}
 }
+$('#shoot').onclick=async()=>{
+  if(!device)return setup(true);
+  const b=$('#shoot');b.disabled=true;b.textContent='Taking screenshot...';
+  try{
+    const r=await request('GET','shot',20000);
+    if(!denied(r.status,r.body)){
+      if(r.status===200){$('#picture').src=$('#save').href=r.body.image;$('#shot').classList.add('open')}
+      else say('Failed: '+((r.body&&r.body.error)||'update AirPad on the PC'),6000);
+    }
+  }catch(e){say('No connection')}
+  finally{b.disabled=false;b.textContent='Screenshot'}
+};
+$('#hide').onclick=()=>{$('#shot').classList.remove('open');$('#picture').removeAttribute('src');$('#save').removeAttribute('href')};
 $('#pwform').onsubmit=e=>{
   e.preventDefault();pw=$('#pw').value.trim();$('#pw').value='';
   try{localStorage.setItem('airpad_pw',pw)}catch(e){}
@@ -249,6 +326,6 @@ $('#setup form').onsubmit=e=>{
 };
 addEventListener('hashchange',fromHash);
 if(!fromHash()&&!connect(read()||''))setup(true);
-setInterval(()=>{if(!busy)load()},4000);
+setInterval(()=>{if(!busy)load()},3000);
 </script>
 </html>
